@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Neurons that fire together, wire together</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400;500&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0a14;
+    --surface: #11111f;
+    --border: rgba(127, 119, 221, 0.18);
+    --purple-dim: #3C3489;
+    --purple-mid: #7F77DD;
+    --purple-light: #AFA9EC;
+    --teal: #5DCAA5;
+    --amber: #F2A623;
+    --text: #e8e7ff;
+    --text-muted: #9089c9;
+    --text-faint: #5a547a;
+    --radius: 12px;
+  }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 20px 60px;
+  }
+
+  header {
+    text-align: center;
+    max-width: 560px;
+    margin-bottom: 32px;
+  }
+
+  .eyebrow {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--purple-mid);
+    margin-bottom: 12px;
+  }
+
+  h1 {
+    font-size: clamp(24px, 5vw, 38px);
+    font-weight: 300;
+    line-height: 1.2;
+    color: #fff;
+    margin-bottom: 16px;
+  }
+
+  h1 em {
+    font-style: normal;
+    color: var(--purple-light);
+  }
+
+  .subtitle {
+    font-size: 15px;
+    color: var(--text-muted);
+    line-height: 1.7;
+  }
+
+  .canvas-card {
+    width: 100%;
+    max-width: 760px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin-bottom: 20px;
+  }
+
+  .canvas-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16/9;
+    background: #0a0a14;
+  }
+
+  canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: crosshair;
+  }
+
+  .hud {
+    position: absolute;
+    top: 14px;
+    left: 16px;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    line-height: 2;
+    pointer-events: none;
+  }
+
+  .hud .k { color: var(--text-faint); }
+  .hud .v { color: var(--text); font-weight: 500; margin-left: 6px; }
+
+  .hint {
+    position: absolute;
+    bottom: 14px;
+    left: 0; right: 0;
+    text-align: center;
+    font-size: 11px;
+    color: var(--text-faint);
+    pointer-events: none;
+    letter-spacing: 0.3px;
+  }
+
+  .controls {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding: 14px 16px;
+    border-top: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+
+  button {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 12px;
+    padding: 7px 16px;
+    border-radius: 999px;
+    cursor: pointer;
+    border: 1px solid rgba(127,119,221,0.3);
+    background: transparent;
+    color: var(--text-muted);
+    transition: all 0.15s;
+  }
+
+  button:hover {
+    background: rgba(127,119,221,0.12);
+    color: var(--text);
+    border-color: rgba(127,119,221,0.5);
+  }
+
+  button.primary {
+    background: var(--purple-dim);
+    color: #fff;
+    border-color: var(--purple-dim);
+  }
+
+  button.primary:hover { background: #534AB7; }
+
+  .speed-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+    font-size: 11px;
+    color: var(--text-faint);
+  }
+
+  input[type=range] {
+    width: 80px;
+    accent-color: var(--purple-mid);
+  }
+
+  .pattern-row {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    padding: 10px 16px 14px;
+    flex-wrap: wrap;
+  }
+
+  .pattern-label {
+    font-size: 11px;
+    color: var(--text-faint);
+    font-family: 'DM Mono', monospace;
+    margin-right: 4px;
+  }
+
+  .preset {
+    font-size: 11px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(127,119,221,0.2);
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .preset:hover { background: rgba(127,119,221,0.1); color: var(--text); }
+  .preset.active { background: var(--purple-dim); color: #fff; border-color: var(--purple-dim); }
+
+  .legend {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    padding: 0 16px 14px;
+    flex-wrap: wrap;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--text-faint);
+  }
+
+  .swatch {
+    border-radius: 2px;
+    height: 3px;
+  }
+
+  .explainer {
+    max-width: 760px;
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+    margin-top: 8px;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+  }
+
+  .card-num {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--purple-mid);
+    margin-bottom: 8px;
+  }
+
+  .card h3 {
+    font-size: 14px;
+    font-weight: 500;
+    color: #fff;
+    margin-bottom: 8px;
+  }
+
+  .card p {
+    font-size: 13px;
+    color: var(--text-muted);
+    line-height: 1.65;
+  }
+
+  footer {
+    margin-top: 48px;
+    text-align: center;
+    font-size: 11px;
+    color: var(--text-faint);
+    font-family: 'DM Mono', monospace;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <p class="eyebrow">Hebbian Learning</p>
+  <h1>Neurons that fire together,<br><em>wire together</em></h1>
+  <p class="subtitle">
+    Each time two neurons activate within milliseconds of each other, their connection strengthens.
+    Repeat a pattern and watch the network literally rewire itself.
+  </p>
+</header>
+
+<div class="canvas-card">
+  <div class="canvas-wrap" id="wrap">
+    <canvas id="net"></canvas>
+    <div class="hud">
+      <div><span class="k">cycles</span><span class="v" id="hud-cycles">0</span></div>
+      <div><span class="k">avg weight</span><span class="v" id="hud-weight">0.05</span></div>
+      <div><span class="k">strong links</span><span class="v" id="hud-strong">0</span></div>
+    </div>
+    <div class="hint" id="hint">click any neuron to fire it &mdash; or press play to watch a pattern repeat</div>
+  </div>
+
+  <div class="controls">
+    <button class="primary" id="play-btn" onclick="togglePlay()">&#9654; Play pattern</button>
+    <button onclick="fireRandom()">Random fire</button>
+    <button onclick="reset()">Reset weights</button>
+    <div class="speed-wrap">
+      <span>speed</span>
+      <input type="range" id="speed" min="1" max="10" value="6" step="1">
+    </div>
+  </div>
+
+  <div class="pattern-row">
+    <span class="pattern-label">pattern:</span>
+    <button class="preset active" onclick="setPattern(0)">A &rarr; B &rarr; C</button>
+    <button class="preset" onclick="setPattern(1)">cluster</button>
+    <button class="preset" onclick="setPattern(2)">two paths</button>
+    <button class="preset" onclick="setPattern(3)">scattered</button>
+  </div>
+
+  <div class="legend">
+    <div class="legend-item"><span class="swatch" style="width:16px;background:#3C3489"></span> weak</div>
+    <div class="legend-item"><span class="swatch" style="width:20px;height:4px;background:#7F77DD"></span> forming</div>
+    <div class="legend-item"><span class="swatch" style="width:24px;height:6px;background:#5DCAA5"></span> strong</div>
+    <div class="legend-item"><span class="swatch" style="width:28px;height:8px;background:#F2A623"></span> wired</div>
+  </div>
+</div>
+
+<div class="explainer">
+  <div class="card">
+    <div class="card-num">01</div>
+    <h3>Co-activation</h3>
+    <p>When two neurons fire within ~150 ms of each other, their shared synapse gets a small weight increase. The closer in time, the stronger the boost.</p>
+  </div>
+  <div class="card">
+    <div class="card-num">02</div>
+    <h3>Repetition carves paths</h3>
+    <p>Each repeated pattern thickens the links between co-active neurons. Purple threads become green roads, then gold highways — like a hiking trail worn into grass.</p>
+  </div>
+  <div class="card">
+    <div class="card-num">03</div>
+    <h3>Decay without use</h3>
+    <p>Connections that aren't activated slowly weaken. The network only preserves what gets used — this is how the brain prunes irrelevant connections.</p>
+  </div>
+  <div class="card">
+    <div class="card-num">04</div>
+    <h3>Recall via strong paths</h3>
+    <p>Click one neuron in a trained group — its strongest neighbors cascade-fire. That's the network "remembering" the pattern even from a partial cue.</p>
+  </div>
+</div>
+
+<footer>
+  Donald Hebb, 1949 &mdash; "The Organization of Behavior"
+</footer>
+
+<script>
+const wrap = document.getElementById('wrap');
+const canvas = document.getElementById('net');
+const ctx = canvas.getContext('2d');
+const DPR = Math.min(window.devicePixelRatio || 1, 2);
+const W = 760, H = 427;
+
+function resize() {
+  const r = wrap.getBoundingClientRect();
+  canvas.width = r.width * DPR;
+  canvas.height = r.height * DPR;
+  ctx.setTransform(DPR * (r.width / W), 0, 0, DPR * (r.height / H), 0, 0);
+}
+resize();
+new ResizeObserver(resize).observe(wrap);
+
+const N = 26;
+const neurons = [];
+const phi = 1.618033988749;
+for (let i = 0; i < N; i++) {
+  const a = i * phi * Math.PI;
+  const r = 80 + (i * 13) % 110;
+  const cx = W/2 + Math.cos(a) * (r + i*1.2);
+  const cy = H/2 + Math.sin(a * 1.3) * (r * 0.52 + (i%3)*8);
+  neurons.push({
+    x: Math.max(55, Math.min(W-55, cx)),
+    y: Math.max(55, Math.min(H-55, cy)),
+    activation: 0,
+    lastFired: -9999,
+    radius: 7 + Math.random()*2
+  });
+}
+
+const weights = {};
+function key(i,j) { return i < j ? `${i}-${j}` : `${j}-${i}`; }
+function getW(i,j) { return weights[key(i,j)] ?? 0; }
+function setW(i,j,v) { weights[key(i,j)] = Math.max(0.02, Math.min(1, v)); }
+function dist(a,b) { return Math.hypot(a.x-b.x, a.y-b.y); }
+
+const edges = [];
+for (let i = 0; i < N; i++) {
+  for (let j = i+1; j < N; j++) {
+    if (dist(neurons[i], neurons[j]) < 165) {
+      edges.push([i,j]);
+      setW(i,j, 0.04 + Math.random()*0.05);
+    }
+  }
+}
+
+const patterns = [
+  { sequence: [[2,5],[8,11],[14,17],[20,3]], gap: 360 },
+  { sequence: [[4,7,10,13]], gap: 600 },
+  { sequence: [[1,6],[12,18],[1,6],[12,18]], gap: 290 },
+  { sequence: [[0,15],[22,9],[3,19],[6,11]], gap: 330 }
+];
+
+let currentPattern = 0;
+let patternStep = 0;
+let lastPatternTime = 0;
+let cycles = 0;
+let playing = false;
+let lastTime = performance.now();
+const recentFires = [];
+let signalPulses = [];
+
+function fireNeuron(idx, t) {
+  neurons[idx].activation = 1;
+  neurons[idx].lastFired = t;
+  recentFires.push({idx, t});
+  while (recentFires.length > 0 && t - recentFires[0].t > 250) recentFires.shift();
+}
+
+function fireGroup(indices, t) { indices.forEach(i => fireNeuron(i, t)); }
+
+function applyHebbian(t) {
+  const active = recentFires.filter(f => t - f.t < 150);
+  for (let i = 0; i < active.length; i++) {
+    for (let j = i+1; j < active.length; j++) {
+      const a = active[i].idx, b = active[j].idx;
+      const k = key(a,b);
+      if (k in weights) {
+        const dt = Math.abs(active[i].t - active[j].t);
+        setW(a, b, getW(a,b) + 0.025 * Math.exp(-dt/60));
+      } else if (dist(neurons[a], neurons[b]) < 240) {
+        edges.push([Math.min(a,b), Math.max(a,b)]);
+        setW(a, b, 0.08);
+      }
+    }
+  }
+  for (const k in weights) { weights[k] = Math.max(0.04, weights[k] - 0.00008); }
+}
+
+function emitPulses(t) {
+  const active = recentFires.filter(f => t - f.t < 80);
+  active.forEach(f => {
+    edges.forEach(([a,b]) => {
+      if ((a === f.idx || b === f.idx) && getW(a,b) > 0.15) {
+        const other = a === f.idx ? b : a;
+        signalPulses.push({ from: f.idx, to: other, t, dur: 380 / (1 + getW(a,b)*2) });
+      }
+    });
+  });
+}
+
+function weightColor(w) {
+  if (w < 0.15) return [60,52,137,0.22+w*1.2];
+  if (w < 0.35) return [127,119,221,0.38+w*0.8];
+  if (w < 0.6)  return [93,202,165,0.5+w*0.6];
+  return [242,166,35,0.65+w*0.3];
+}
+
+function draw(t) {
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle = '#0a0a14';
+  ctx.fillRect(0,0,W,H);
+
+  ctx.save(); ctx.globalAlpha = 0.05; ctx.fillStyle = '#7F77DD';
+  for (let i = 0; i < 40; i++) {
+    ctx.beginPath();
+    ctx.arc((i*137+t*0.01)%W, (i*211)%H, 0.8, 0, Math.PI*2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  edges.sort((a,b) => getW(...a) - getW(...b));
+  edges.forEach(([i,j]) => {
+    const w = getW(i,j);
+    if (w < 0.06) return;
+    const [r,g,b,al] = weightColor(w);
+    ctx.strokeStyle = `rgba(${r},${g},${b},${al})`;
+    ctx.lineWidth = 0.5 + w*8;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(neurons[i].x, neurons[i].y);
+    ctx.lineTo(neurons[j].x, neurons[j].y);
+    ctx.stroke();
+  });
+
+  signalPulses = signalPulses.filter(p => t - p.t < p.dur);
+  signalPulses.forEach(p => {
+    const prog = (t - p.t) / p.dur;
+    const f = neurons[p.from], to = neurons[p.to];
+    const x = f.x + (to.x - f.x)*prog;
+    const y = f.y + (to.y - f.y)*prog;
+    ctx.fillStyle = `rgba(255,230,140,${0.9*(1-prog*0.5)})`;
+    ctx.beginPath(); ctx.arc(x,y,2.8,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = `rgba(255,230,140,0.2)`;
+    ctx.beginPath(); ctx.arc(x,y,6,0,Math.PI*2); ctx.fill();
+  });
+
+  neurons.forEach((n, idx) => {
+    const since = t - n.lastFired;
+    const pulse = since < 600 ? Math.exp(-since/200) : 0;
+    n.activation = Math.max(0, n.activation - 0.05);
+
+    if (pulse > 0.05) {
+      ctx.fillStyle = `rgba(242,166,35,${pulse*0.18})`;
+      ctx.beginPath(); ctx.arc(n.x,n.y,n.radius+22*pulse,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle = `rgba(242,166,35,${pulse*0.28})`;
+      ctx.beginPath(); ctx.arc(n.x,n.y,n.radius+12*pulse,0,Math.PI*2); ctx.fill();
+    }
+
+    let strongest = 0;
+    edges.forEach(([i,j]) => { if (i===idx||j===idx) strongest = Math.max(strongest, getW(i,j)); });
+
+    let bodyColor = pulse > 0.3 ? '#FFD96B' : strongest > 0.5 ? '#9FE1CB' : strongest > 0.25 ? '#AFA9EC' : '#7F77DD';
+    ctx.fillStyle = bodyColor;
+    ctx.beginPath(); ctx.arc(n.x,n.y,n.radius+pulse*2,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle = `rgba(255,255,255,${0.25+pulse*0.5})`;
+    ctx.lineWidth = 0.8; ctx.stroke();
+    ctx.fillStyle = `rgba(255,255,255,${0.4+pulse*0.5})`;
+    ctx.beginPath(); ctx.arc(n.x-n.radius*0.3,n.y-n.radius*0.3,n.radius*0.28,0,Math.PI*2); ctx.fill();
+  });
+}
+
+function updateHUD() {
+  document.getElementById('hud-cycles').textContent = cycles;
+  const vals = Object.values(weights);
+  const avg = vals.length ? vals.reduce((s,w)=>s+w,0)/vals.length : 0;
+  document.getElementById('hud-weight').textContent = avg.toFixed(2);
+  document.getElementById('hud-strong').textContent = vals.filter(w=>w>0.5).length;
+}
+
+function tick(t) {
+  const speed = +document.getElementById('speed').value;
+  if (playing) {
+    const gap = patterns[currentPattern].gap / (speed/3);
+    if (t - lastPatternTime > gap) {
+      const seq = patterns[currentPattern].sequence;
+      const grp = seq[patternStep % seq.length];
+      fireGroup(grp, t);
+      emitPulses(t);
+      patternStep++;
+      if (patternStep % seq.length === 0) cycles++;
+      lastPatternTime = t;
+    }
+  }
+  applyHebbian(t);
+  draw(t);
+  updateHUD();
+  requestAnimationFrame(tick);
+}
+
+function togglePlay() {
+  playing = !playing;
+  const btn = document.getElementById('play-btn');
+  btn.textContent = playing ? '⏸ Pause' : '▶ Play pattern';
+  btn.className = playing ? 'primary' : '';
+  document.getElementById('hint').textContent = playing
+    ? 'pattern repeating — watch the strong links emerge in green and gold'
+    : 'click any neuron to fire it — or press play to watch a pattern repeat';
+}
+
+function fireRandom() {
+  const t = performance.now();
+  const k = 2 + Math.floor(Math.random()*3);
+  const picked = [];
+  while (picked.length < k) { const i = Math.floor(Math.random()*N); if (!picked.includes(i)) picked.push(i); }
+  fireGroup(picked, t); emitPulses(t);
+}
+
+function reset() {
+  for (const k in weights) weights[k] = 0.04 + Math.random()*0.05;
+  cycles = 0; patternStep = 0; signalPulses = [];
+}
+
+function setPattern(idx) {
+  currentPattern = idx; patternStep = 0;
+  document.querySelectorAll('.preset').forEach((el,i) => el.classList.toggle('active', i===idx));
+}
+
+canvas.addEventListener('click', e => {
+  const r = canvas.getBoundingClientRect();
+  const x = (e.clientX - r.left) * (W / r.width);
+  const y = (e.clientY - r.top) * (H / r.height);
+  let best = -1, bestD = 30;
+  neurons.forEach((n,i) => { const d = Math.hypot(n.x-x,n.y-y); if(d<bestD){bestD=d;best=i;} });
+  if (best >= 0) {
+    const t = performance.now();
+    fireNeuron(best, t);
+    neurons.forEach((n,j) => {
+      if (j !== best && getW(best,j) > 0.2)
+        setTimeout(() => fireNeuron(j, performance.now()), 30 + Math.random()*60);
+    });
+    emitPulses(t);
+  }
+});
+
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
